@@ -1,14 +1,17 @@
+import io
+
 import soundfile as sf
 import torch
 from espnet2.bin.tts_inference import Text2Speech
 from espnet2.utils.types import str_or_none
+from fastapi import FastAPI, Form, Response
 
 # @title Choose Japanese model { run: "auto" }
 lang = "Japanese"
 tag = "kan-bayashi/jsut_full_band_vits_prosody"  # @param ["kan-bayashi/jsut_tacotron2", "kan-bayashi/jsut_transformer", "kan-bayashi/jsut_fastspeech", "kan-bayashi/jsut_fastspeech2", "kan-bayashi/jsut_conformer_fastspeech2", "kan-bayashi/jsut_conformer_fastspeech2_accent", "kan-bayashi/jsut_conformer_fastspeech2_accent_with_pause", "kan-bayashi/jsut_vits_accent_with_pause", "kan-bayashi/jsut_full_band_vits_accent_with_pause", "kan-bayashi/jsut_tacotron2_prosody", "kan-bayashi/jsut_transformer_prosody", "kan-bayashi/jsut_conformer_fastspeech2_tacotron2_prosody", "kan-bayashi/jsut_vits_prosody", "kan-bayashi/jsut_full_band_vits_prosody", "kan-bayashi/jvs_jvs010_vits_prosody", "kan-bayashi/tsukuyomi_full_band_vits_prosody"] {type:"string"}
 vocoder_tag = "none"  # @param ["none", "parallel_wavegan/jsut_parallel_wavegan.v1", "parallel_wavegan/jsut_multi_band_melgan.v2", "parallel_wavegan/jsut_style_melgan.v1", "parallel_wavegan/jsut_hifigan.v1"] {type:"string"}
 
-
+app = FastAPI()
 text2speech = Text2Speech.from_pretrained(
     model_tag=str_or_none(tag),
     vocoder_tag=str_or_none(vocoder_tag),
@@ -28,11 +31,21 @@ text2speech = Text2Speech.from_pretrained(
     noise_scale_dur=0.333,
 )
 
-print(f"Input your favorite sentence in {lang}.")
-x = input()
 
-with torch.no_grad():
-    wav = text2speech(x)["wav"]
+@app.post("/tts")
+def tts(text: str = Form(...)):
+    print(f"request: {text}")
+    with torch.no_grad():
+        wav = text2speech(text)["wav"]
 
-sf.write("output.wav", wav.view(-1).cpu().numpy(), text2speech.fs)
-print("saved output.wav")
+    buf = io.BytesIO()
+    sf.write(buf, wav.view(-1).cpu().numpy(), text2speech.fs, format="WAV")
+    buf.seek(0)
+    print(f"response: {len(wav)} bytes")
+    return Response(content=buf.read(), media_type="audio/wav")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="0.0.0.0", port=8000)
