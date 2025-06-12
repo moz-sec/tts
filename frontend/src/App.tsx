@@ -1,5 +1,4 @@
 import { useState } from "react";
-import "./App.css";
 
 function App() {
   const [text, setText] = useState("");
@@ -35,27 +34,32 @@ function App() {
   };
 
   return (
-    <div style={{ maxWidth: 600, margin: "2rem auto" }}>
-      <h1>Text to Speech</h1>
-      <textarea
-        rows={4}
-        style={{ width: "100%" }}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="Enter text to synthesize"
-      />
-      <br />
-      <button onClick={handleTTS} disabled={loading || !text}>
-        {loading ? "Synthesizing..." : "Synthesize"}
-      </button>
-      <br />
-      {audioUrl && (
-        <audio
-          controls
-          src={audioUrl}
-          style={{ marginTop: "1rem", width: "100%" }}
+    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-start pt-8">
+      <div className="bg-white shadow-lg rounded-xl p-8 w-full max-w-lg">
+        <h1 className="text-2xl font-bold mb-6 text-gray-800 text-center">
+          Text to Speech
+        </h1>
+        <textarea
+          rows={4}
+          className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 transition mb-4 resize-none"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Enter text to synthesize"
         />
-      )}
+        <button
+          onClick={handleTTS}
+          disabled={loading || !text}
+          className={`w-full py-2 px-4 rounded-lg font-semibold transition text-white
+            ${
+              loading || !text
+                ? "bg-blue-200 text-white cursor-not-allowed"
+                : "bg-blue-500 hover:bg-blue-600 text-white"
+            }`}
+        >
+          {loading ? "Synthesizing..." : "Synthesize"}
+        </button>
+        {audioUrl && <audio controls src={audioUrl} className="mt-6 w-full" />}
+      </div>
     </div>
   );
 }
