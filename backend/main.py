@@ -5,6 +5,7 @@ import torch
 from espnet2.bin.tts_inference import Text2Speech
 from espnet2.utils.types import str_or_none
 from fastapi import FastAPI, Form, Response
+from fastapi.middleware.cors import CORSMiddleware
 
 # @title Choose Japanese model { run: "auto" }
 lang = "Japanese"
@@ -12,24 +13,39 @@ tag = "kan-bayashi/jsut_full_band_vits_prosody"  # @param ["kan-bayashi/jsut_tac
 vocoder_tag = "none"  # @param ["none", "parallel_wavegan/jsut_parallel_wavegan.v1", "parallel_wavegan/jsut_multi_band_melgan.v2", "parallel_wavegan/jsut_style_melgan.v1", "parallel_wavegan/jsut_hifigan.v1"] {type:"string"}
 
 app = FastAPI()
-text2speech = Text2Speech.from_pretrained(
-    model_tag=str_or_none(tag),
-    vocoder_tag=str_or_none(vocoder_tag),
-    device="cpu",
-    # Only for Tacotron 2 & Transformer
-    threshold=0.5,
-    # Only for Tacotron 2
-    minlenratio=0.0,
-    maxlenratio=10.0,
-    use_att_constraint=False,
-    backward_window=1,
-    forward_window=3,
-    # Only for FastSpeech & FastSpeech2 & VITS
-    speed_control_alpha=1.0,
-    # Only for VITS
-    noise_scale=0.333,
-    noise_scale_dur=0.333,
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
+
+
+@app.on_event("startup")
+def load_model():
+    global text2speech
+
+    text2speech = Text2Speech.from_pretrained(
+        model_tag=str_or_none(tag),
+        vocoder_tag=str_or_none(vocoder_tag),
+        device="cpu",
+        # Only for Tacotron 2 & Transformer
+        threshold=0.5,
+        # Only for Tacotron 2
+        minlenratio=0.0,
+        maxlenratio=10.0,
+        use_att_constraint=False,
+        backward_window=1,
+        forward_window=3,
+        # Only for FastSpeech & FastSpeech2 & VITS
+        speed_control_alpha=1.0,
+        # Only for VITS
+        noise_scale=0.333,
+        noise_scale_dur=0.333,
+    )
+    print("model loaded")
 
 
 @app.post("/tts")
