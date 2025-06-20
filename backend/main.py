@@ -1,7 +1,9 @@
 import io
+import logging.config
 
 import soundfile as sf
 import torch
+import yaml
 from espnet2.bin.tts_inference import Text2Speech
 from espnet2.utils.types import str_or_none
 from fastapi import FastAPI, Form, Response
@@ -13,6 +15,12 @@ tag = "kan-bayashi/jsut_full_band_vits_prosody"  # @param ["kan-bayashi/jsut_tac
 vocoder_tag = "none"  # @param ["none", "parallel_wavegan/jsut_parallel_wavegan.v1", "parallel_wavegan/jsut_multi_band_melgan.v2", "parallel_wavegan/jsut_style_melgan.v1", "parallel_wavegan/jsut_hifigan.v1"] {type:"string"}
 
 app = FastAPI()
+
+with open("logging.config", "r") as a_file:
+    config = yaml.safe_load(a_file)
+    logging.config.dictConfig(config)
+
+logger = logging.getLogger(__name__)
 
 app.add_middleware(
     CORSMiddleware,
@@ -45,19 +53,19 @@ def load_model():
         noise_scale=0.333,
         noise_scale_dur=0.333,
     )
-    print("model loaded")
+    logging.info("model loaded")
 
 
 @app.post("/tts")
 def tts(text: str = Form(...)):
-    print(f"request: {text}")
+    logging.info(f"request: {text}")
     with torch.no_grad():
         wav = text2speech(text)["wav"]
 
     buf = io.BytesIO()
     sf.write(buf, wav.view(-1).cpu().numpy(), text2speech.fs, format="WAV")
     buf.seek(0)
-    print(f"response: {len(wav)} bytes")
+    logging.info(f"response: {len(wav)} bytes")
     return Response(content=buf.read(), media_type="audio/wav")
 
 
