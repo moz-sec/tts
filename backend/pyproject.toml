@@ -9,6 +9,7 @@ dependencies = [
     "espnet-model-zoo>=0.1.7",
     "fastapi[standard]>=0.115.12",
     "pyopenjtalk>=0.4.1",
+    "python-multipart>=0.0.12",
     "soundfile>=0.13.1",
     "torchaudio>=2.7.1",
     "unicorn>=2.1.3",
