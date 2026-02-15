@@ -8,29 +8,65 @@ const Works = () => {
   const [loading, setLoading] = useState(false);
 
   const handleTTS = async () => {
+    if (!text.trim()) {
+      alert("テキストを入力してください");
+      return;
+    }
     setLoading(true);
     setAudioUrl(null);
 
     const formData = new FormData();
-    formData.append("text", text);
+    formData.append("text", text.trim());
     formData.append("voice", voice);
 
+    // Same host as the page; use 127.0.0.1 when hostname is localhost to avoid IPv6 (::1) resolution.
+    const apiHost =
+      window.location.hostname === "localhost"
+        ? "127.0.0.1"
+        : window.location.hostname;
+    const apiBase =
+      import.meta.env.VITE_API_URL ??
+      `${window.location.protocol}//${apiHost}:8000`;
+    const url = `${apiBase.replace(/\/$/, "")}/tts`;
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 120_000);
+
     try {
-      const response = await fetch("http://localhost:8000/tts", {
+      const response = await fetch(url, {
         method: "POST",
         body: formData,
+        signal: controller.signal,
       });
 
+      clearTimeout(timeoutId);
+
       if (!response.ok) {
-        throw new Error("TTS request failed");
+        const msg = await response.text().catch(() => response.statusText);
+        throw new Error(msg || `HTTP ${response.status}`);
       }
 
       const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      setAudioUrl(url);
+      const blobUrl = URL.createObjectURL(blob);
+      setAudioUrl(blobUrl);
     } catch (e) {
+      clearTimeout(timeoutId);
       console.error(e);
-      alert("エラーが発生しました");
+      if (e instanceof Error && e.name === "AbortError") {
+        alert(
+          "タイムアウトしました（2分）。バックエンドはCPUで処理しているため時間がかかります。もう一度お試しください。",
+        );
+        return;
+      }
+      const isNetworkError =
+        e instanceof TypeError &&
+        (e.message === "Failed to fetch" || e.message.includes("Load failed"));
+      const message = isNetworkError
+        ? `バックエンドに接続できません。\n${url} でサーバーが起動しているか確認してください。`
+        : e instanceof Error
+          ? e.message
+          : "エラーが発生しました";
+      alert(`エラー: ${message}`);
     } finally {
       setLoading(false);
     }
@@ -93,10 +129,10 @@ const Works = () => {
           </div>
           <button
             onClick={handleTTS}
-            disabled={loading || !text}
+            disabled={loading}
             className={`w-full py-2 px-4 rounded-lg font-semibold transition flex items-center justify-center gap-2
               ${
-                loading || !text
+                loading
                   ? "bg-blue-200 text-white cursor-not-allowed"
                   : "bg-blue-500 hover:bg-blue-600 text-white"
               }`}
@@ -104,6 +140,16 @@ const Works = () => {
             <FaPlay />
             {loading ? "Converting..." : "Convert"}
           </button>
+          {loading && (
+            <p className="text-gray-500 text-sm mt-2 ml-1">
+              音声生成中…（CPUのため1〜2分かかることがあります）
+            </p>
+          )}
+          {!text.trim() && !loading && (
+            <p className="text-amber-600 text-sm mt-2 ml-1">
+              ↑ テキストを入力すると変換できます
+            </p>
+          )}
         </div>
         {/* Audio Player */}
         {audioUrl && <audio controls src={audioUrl} className="w-full mt-2" />}
